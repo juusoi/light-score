@@ -1,15 +1,37 @@
 #!/usr/bin/env bash
-# Check-only pre-push gate for light-score.
+# Check-only, path-aware pre-push gate for light-score.
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "${REPO_ROOT}"
 
+remote_name="${1:-origin}"
 saw_input=false
 has_non_delete_push=false
+fallback_all_checks=false
+changed_files=()
 
-# 1. Block direct pushes to main / master and detect delete-only pushes
-while read -r _local_ref local_sha remote_ref _remote_sha; do
+resolve_base_commit() {
+    local target_sha=$1
+    local candidate
+    for candidate in "refs/remotes/${remote_name}/main" "refs/remotes/origin/main" "main"; do
+        if git rev-parse --verify --quiet "${candidate}" >/dev/null; then
+            git merge-base "${candidate}" "${target_sha}" 2>/dev/null && return 0
+        fi
+    done
+    return 1
+}
+
+append_diff_files() {
+    local range=$1
+    local file
+    while IFS= read -r -d '' file; do
+        [[ -n "${file}" ]] && changed_files+=("${file}")
+    done < <(git diff --name-only -z "${range}")
+}
+
+# 1. Block direct pushes to main / master and collect changed paths per pushed ref
+while read -r _local_ref local_sha remote_ref remote_sha; do
     [[ -z "${remote_ref}" ]] && continue
     saw_input=true
     if [[ "${remote_ref}" == "refs/heads/main" || "${remote_ref}" == "refs/heads/master" ]]; then
@@ -17,8 +39,17 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
         echo "💡 Push a feature branch and open a pull request instead." >&2
         exit 1
     fi
-    if [[ ! "${local_sha}" =~ ^0+$ ]]; then
-        has_non_delete_push=true
+    if [[ "${local_sha}" =~ ^0+$ ]]; then
+        continue
+    fi
+    has_non_delete_push=true
+
+    if [[ ! "${remote_sha}" =~ ^0+$ ]] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+        append_diff_files "${remote_sha}..${local_sha}"
+    elif base_sha="$(resolve_base_commit "${local_sha}")" && [[ -n "${base_sha}" ]]; then
+        append_diff_files "${base_sha}..${local_sha}"
+    else
+        fallback_all_checks=true
     fi
 done
 
@@ -26,13 +57,61 @@ if [[ "${saw_input}" == "true" && "${has_non_delete_push}" == "false" ]]; then
     exit 0
 fi
 
-echo "🔍 [pre-push] Running Python format, lint, type checks, and unit tests..."
-just fmt-check
-just lint
-just ty
-just test
+# Manual invocation without stdin: diff current HEAD against main
+if [[ "${saw_input}" == "false" ]]; then
+    if base_sha="$(resolve_base_commit "HEAD")" && [[ -n "${base_sha}" ]]; then
+        append_diff_files "${base_sha}..HEAD"
+    else
+        fallback_all_checks=true
+    fi
+fi
 
-if [[ -d "e2e/node_modules" ]]; then
+run_python_checks=false
+run_workflow_checks=false
+run_e2e_checks=false
+
+if [[ "${fallback_all_checks}" == "true" ]]; then
+    run_python_checks=true
+    run_workflow_checks=true
+    run_e2e_checks=true
+else
+    for path in ${changed_files[@]+"${changed_files[@]}"}; do
+        case "${path}" in
+            *.md|LICENSE|.gitignore)
+                continue
+                ;;
+            .github/workflows/*)
+                run_workflow_checks=true
+                ;;
+            e2e/*)
+                run_e2e_checks=true
+                ;;
+            *)
+                run_python_checks=true
+                ;;
+        esac
+    done
+fi
+
+if [[ "${run_python_checks}" == "false" && "${run_workflow_checks}" == "false" && "${run_e2e_checks}" == "false" ]]; then
+    echo "⏭️  [pre-push] No code or workflow changes detected — skipping lint, type, and test checks."
+    exit 0
+fi
+
+if [[ "${run_python_checks}" == "true" ]]; then
+    echo "🔍 [pre-push] Running Python format, lint, type checks, and unit tests..."
+    just fmt-check
+    just lint
+    just ty
+    just test
+fi
+
+if [[ "${run_workflow_checks}" == "true" ]]; then
+    echo "🔍 [pre-push] Running GitHub Actions workflow lint..."
+    just lint-actions
+fi
+
+if [[ "${run_e2e_checks}" == "true" && -d "e2e/node_modules" ]]; then
     echo "🔍 [pre-push] Running E2E format, lint, and type checks..."
     just fmt-check-e2e
     just lint-e2e
