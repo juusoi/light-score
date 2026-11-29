@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check-only pre-commit gate for light-score (never mutates working-tree files).
+# Check-only, path-aware pre-commit gate for light-score (never mutates working-tree files).
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -40,9 +40,10 @@ for path in ${staged_files[@]+"${staged_files[@]}"}; do
             ;;
     esac
 
+    # Docs and repo metadata that cannot affect Python, workflow, or TypeScript checks
     case "${path}" in
-        *.py|pyproject.toml|uv.lock|justfile|backend/*|frontend/*|functions/*|scripts/*)
-            run_python_checks=true
+        *.md|LICENSE|.gitignore)
+            continue
             ;;
     esac
 
@@ -50,14 +51,19 @@ for path in ${staged_files[@]+"${staged_files[@]}"}; do
         .github/workflows/*)
             run_workflow_checks=true
             ;;
-    esac
-
-    case "${path}" in
         e2e/*)
             run_e2e_checks=true
             ;;
+        *)
+            run_python_checks=true
+            ;;
     esac
 done
+
+if [[ "${run_python_checks}" == "false" && "${run_workflow_checks}" == "false" && "${run_e2e_checks}" == "false" ]]; then
+    echo "⏭️  [pre-commit] No code or workflow changes staged — skipping lint and type checks."
+    exit 0
+fi
 
 if [[ "${run_python_checks}" == "true" ]]; then
     echo "🔍 [pre-commit] Running Python format, lint, and type checks..."
