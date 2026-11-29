@@ -1,1 +1,1 @@
-# AWS Lambda Functions package
+# ESPN parser and cache utilities package

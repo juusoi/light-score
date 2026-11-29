@@ -7,7 +7,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Whitelist: Root configuration and project files
 # ─────────────────────────────────────────────────────────────────────────────
-!/.bandit
 !/.dockerignore
 !/.gitignore
 !/.python-version

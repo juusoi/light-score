@@ -418,7 +418,7 @@ def home():
                     x.get("team", ""),
                 )
             )
-        except Exception:  # nosec B110 - Silently fall back to original order on sort failures
+        except Exception:  # nosec B110 # Silently fall back to original order on sort failures
             # If parsing fails, keep original order
             pass
 

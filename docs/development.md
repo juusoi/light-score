@@ -83,7 +83,3 @@ just security
 | `/standings/live` | Live standings by division |
 | `/teams` | Team list with metadata |
 | `/playoffs/bracket` | Playoff bracket with seeds and games |
-
-## Placeholders
-
-Docs use ALL_CAPS placeholders (ACCOUNT_ID, TF_STATE_BUCKET, etc.).

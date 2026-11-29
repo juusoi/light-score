@@ -1,6 +1,7 @@
 from datetime import date
 from unittest.mock import patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -47,25 +48,98 @@ def test_get_standings():
             assert "team" in row and "wins" in row and "losses" in row
 
 
-def test_get_weekly_games():
+@patch.dict("src.main._games_cache", {}, clear=True)
+@patch("src.main.MOCK_ESPN", False)
+@patch("httpx.get")
+def test_get_weekly_games(mock_get):
+    mock_get.return_value.json.return_value = _scoreboard_payload()
+    mock_get.return_value.raise_for_status.return_value = None
+
     response = client.get("/games/weekly")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
-    if data:
-        g = data[0]
-        assert "team_a" in g and "team_b" in g and "status" in g
-        # Test new timezone fields
-        assert "start_time_finnish" in g
-        assert "start_date_time_finnish" in g
-        assert "game_time" in g
+    assert len(data) == 1
+    g = data[0]
+    assert "team_a" in g and "team_b" in g and "status" in g
+    # Test new timezone fields
+    assert "start_time_finnish" in g
+    assert "start_date_time_finnish" in g
+    assert "game_time" in g
 
 
-def test_weekly_games_timezone_fields():
+@patch.dict("src.main._games_cache", {}, clear=True)
+@patch("src.main.MOCK_ESPN", False)
+@patch("httpx.get")
+def test_weekly_games_timezone_fields(mock_get):
     """Test that timezone fields are properly included in weekly games."""
+    mixed_payload = {
+        "events": [
+            {
+                "date": "2025-08-15T23:00:00Z",
+                "competitions": [
+                    {
+                        "status": {"type": {"state": "post"}},
+                        "competitors": [
+                            {
+                                "homeAway": "away",
+                                "team": {"displayName": "Away Final"},
+                                "score": "21",
+                            },
+                            {
+                                "homeAway": "home",
+                                "team": {"displayName": "Home Final"},
+                                "score": "17",
+                            },
+                        ],
+                    }
+                ],
+            },
+            {
+                "date": "2025-08-18T16:00:00Z",
+                "competitions": [
+                    {
+                        "status": {
+                            "type": {"state": "in", "name": "STATUS_IN_PROGRESS"},
+                            "displayClock": "05:12",
+                            "period": 2,
+                        },
+                        "competitors": [
+                            {
+                                "homeAway": "away",
+                                "team": {"displayName": "Away Live"},
+                                "score": "10",
+                            },
+                            {
+                                "homeAway": "home",
+                                "team": {"displayName": "Home Live"},
+                                "score": "14",
+                            },
+                        ],
+                    }
+                ],
+            },
+            {
+                "date": "2025-08-19T19:30:00Z",
+                "competitions": [
+                    {
+                        "status": {"type": {"state": "pre"}},
+                        "competitors": [
+                            {"homeAway": "away", "team": {"displayName": "Away Pre"}},
+                            {"homeAway": "home", "team": {"displayName": "Home Pre"}},
+                        ],
+                    }
+                ],
+            },
+        ]
+    }
+    mock_get.return_value.json.return_value = mixed_payload
+    mock_get.return_value.raise_for_status.return_value = None
+
     response = client.get("/games/weekly")
     assert response.status_code == 200
     data = response.json()
+    assert {game["status"] for game in data} == {"final", "live", "upcoming"}
 
     for game in data:
         # All games should have these timezone fields
@@ -83,12 +157,13 @@ def test_weekly_games_timezone_fields():
         if game["status"] == "live":
             assert game["start_time_finnish"] is None
             assert game["start_date_time_finnish"] is None
-            # game_time could be present or None depending on ESPN data
+            assert game["game_time"] == "Q2 05:12"
 
-        # Upcoming games might have Finnish time fields
+        # Upcoming games should have Finnish time fields
         if game["status"] == "upcoming":
             assert game["game_time"] is None
-            # start_time_finnish and start_date_time_finnish could be present or None
+            assert game["start_time_finnish"] == "22:30"
+            assert game["start_date_time_finnish"] == "Tue 19.08. 22:30"
 
 
 def _scoreboard_payload():
@@ -134,10 +209,14 @@ def _teams_payload():
     }
 
 
-def test_get_teams_fallback_empty():
+@patch.multiple("src.main", _teams_cache_data=None, _teams_cache_ts=None)
+@patch("httpx.get")
+def test_get_teams_fallback_empty(mock_get):
+    mock_get.side_effect = httpx.RequestError("ESPN unavailable")
+
     r = client.get("/teams")
     assert r.status_code == 200
-    assert isinstance(r.json(), list)
+    assert r.json() == []
 
 
 def test_extract_weekly_games_with_timezone_fields():

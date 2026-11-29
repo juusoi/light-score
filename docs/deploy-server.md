@@ -71,7 +71,7 @@ podman login ghcr.io -u <github-username> -p <github-pat>
 ```
 
 ### 3. Install Quadlet Units
-Copy the Quadlet unit files from [`deploy/quadlet/`](file:///deploy/quadlet/) to `~/.config/containers/systemd/`:
+Copy the Quadlet unit files from [`deploy/quadlet/`](../deploy/quadlet/) to `~/.config/containers/systemd/`:
 
 ```bash
 mkdir -p ~/.config/containers/systemd

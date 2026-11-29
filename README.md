@@ -8,7 +8,7 @@ FastAPI backend + Flask frontend + parser functions (ESPN standings/games). Depl
 `frontend/` UI  
 `functions/` data parsing  
 `scripts/` automation  
-`docs/` concise ops + IAM
+`docs/` architecture, ops, and deployment docs
 
 ## Requirements
 
@@ -85,10 +85,6 @@ Push to main → CI & Security pass → Build & Push to GHCR (`ghcr.io/<github-u
 ## Secrets
 
 No deploy secrets or cloud provider credentials required in GitHub Actions. Container registry authentication uses default `GITHUB_TOKEN`.
-
-## Placeholders
-
-Docs use ALL_CAPS (ACCOUNT_ID, TF_STATE_BUCKET, TF_LOCKS_TABLE, etc.).
 
 ## License
 

@@ -1,7 +1,7 @@
 [project]
 name = "light-score"
 version = "0.1.0"
-description = "NFL Scores and Standings app (Flask + FastAPI + AWS)"
+description = "NFL Scores and Standings app (Flask + FastAPI)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []
