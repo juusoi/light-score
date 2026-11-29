@@ -23,13 +23,14 @@ It captures the build/lint/test workflow and the coding conventions observed in 
 
 - Python: 3.13+ required (`requires-python = ">=3.13"`).
 - Package/env manager: `uv`.
-- Primary setup command:
+- Primary setup command (creates `.venv`, syncs deps, and installs `.githooks/` via `core.hooksPath`):
 
 ```bash
 just dev-setup
 source .venv/bin/activate
 ```
 
+- Re-install Git hooks standalone if needed: `just install-hooks`.
 - Sync deps after changes: `just sync`.
 - Container engine defaults to Podman; override with Docker when needed:
 
@@ -50,8 +51,9 @@ just --set docker docker up
 
 - Python lint: `just lint` (`ruff check .`).
 - Python format: `just fmt` (`ruff format .`).
+- Python format check (non-mutating): `just fmt-check` (`ruff format --check .`).
 - Python type checks: `just ty` (runs `ty check .` with the same `PYTHONPATH` as CI; use the recipe, not a bare `ty check .`).
-- Full Python CI bundle: `just ci` (lint + types + unit tests).
+- Full Python CI bundle: `just ci` (lint + format check + workflow lint + types + unit tests).
 - Security checks: `just security` (Bandit + pip-audit).
 
 ## Python Test Commands
@@ -87,27 +89,28 @@ cd frontend/src && ../../.venv/bin/python -m pytest utest/ -k "offline or naviga
 
 ## E2E (Playwright / TypeScript) Commands
 
-- Install E2E deps (if needed): `cd e2e && pnpm install`.
+- Install E2E deps (if needed): `bash scripts/pnpm-e2e.sh install` (or `cd e2e && pnpm install`).
 - E2E lint: `just lint-e2e`.
-- E2E format: `just fmt-e2e`.
+- E2E format: `just fmt-e2e` (check-only: `just fmt-check-e2e`).
 - E2E type check: `just ty-e2e`.
-- E2E CI tests: `just test-e2e` (runs `pnpm run test:ci`).
-- Run a single E2E spec:
+- Self-contained mock E2E (preferred for dev/agent inner loops — spins up ephemeral free-port mock backend + frontend, runs non-interactive Chromium + API projects, and tears down cleanly):
+  - Full mock suite: `just test-e2e-mock`
+  - Single E2E spec: `just test-e2e-mock tests/home.spec.ts`
+  - Single E2E test title: `just test-e2e-mock -g "navigation"`
+- Capture desktop (`1280x800`) + mobile (`390x844`) UI screenshots against ephemeral mock mode (or an active `SERVICE_URL` if set):
 
 ```bash
-cd e2e && pnpm run test -- tests/home.spec.ts
+just screenshots /tmp/light-score-screenshots / /no-scores
 ```
 
-- Run a single E2E test title:
-
-```bash
-cd e2e && pnpm run test -- -g "navigation"
-```
+- E2E CI tests against an already-running stack (`just up` or `just mock-up`): `just test-e2e`.
 
 ## Repository-Specific Coding Rules
 
 - Keep tests deterministic; do not rely on live ESPN/network in unit tests.
+- `conftest.py` in `backend/src/utest/`, `frontend/src/utest/`, and `functions/src/utest/` enforces transport-level outbound HTTP blocking and resets backend caches/`MOCK_ESPN` state per test; never remove or bypass those guards.
 - Prefer mocking `httpx.get` in backend tests and `requests.get` in frontend tests.
+- In E2E specs, always build URLs via `backPath(...)` / `frontPath(...)` from `e2e/tests/utils/env.ts` (or relative `page.goto('/...')`) instead of hardcoding `http://localhost:8000` or `http://localhost:5000` so dynamic loopback ports work.
 - Preserve API query parameter naming in camelCase (`seasonType`) for external/API compatibility.
 - Preserve Python internal naming in snake_case.
 - Keep standings cache schema stable for backend consumers.
@@ -170,4 +173,5 @@ cd e2e && pnpm run test -- -g "navigation"
     - Run E2E formatting: `just fmt-e2e`
     - Run E2E linting: `just lint-e2e`
     - Run E2E type check: `just ty-e2e`
+- **Automated Git Hooks (`.githooks/`)**: Check-only `pre-commit` and `pre-push` hooks (installed by `just dev-setup` / `just install-hooks`) block commits/pushes to `main`/`master`, reject staged secret/credential files, and verify formatting, linting, type checking, workflow syntax, and unit tests before code leaves the machine.
 - Never commit secrets or `.env` files.

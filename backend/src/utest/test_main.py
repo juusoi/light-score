@@ -456,3 +456,9 @@ def test_weekly_games_endpoint_returns_games_for_explicit_week1(mock_get):
     data = resp.json()
     assert len(data) == 1
     assert data[0]["team_a"] == "Away Team"
+
+
+def test_unmocked_outbound_http_is_blocked():
+    """Unit tests must fail fast even inside broad `except Exception:` route handlers."""
+    with pytest.raises(pytest.fail.Exception, match="Unmocked outbound HTTP request"):
+        client.get("/teams")

@@ -7,6 +7,8 @@ just dev-setup
 source .venv/bin/activate
 ```
 
+`just dev-setup` also configures `.githooks/` (`pre-commit` and `pre-push` check-only gates) via `git config core.hooksPath .githooks` (re-runnable via `just install-hooks`).
+
 ## Run
 
 Backend:
@@ -52,14 +54,20 @@ just test
 
 ### E2E Tests
 
-Requires services running (`just up` or `just mock-up`):
+Self-contained against an ephemeral free-port mock stack (no running containers required):
 
 ```bash
-cd e2e
-SERVICE_URL=http://localhost:5000 npx playwright test
+just test-e2e-mock
+just test-e2e-mock tests/home.spec.ts
 ```
 
-Or use just recipe:
+Capture desktop + mobile UI screenshots against mock mode:
+
+```bash
+just screenshots /tmp/light-score-screenshots / /no-scores
+```
+
+Against already-running services (`just up` or `just mock-up`):
 
 ```bash
 just test-e2e

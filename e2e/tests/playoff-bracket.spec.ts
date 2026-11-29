@@ -5,7 +5,7 @@
  * They work with both mock data and production/live data.
  */
 import { test, expect } from '@playwright/test';
-import { FRONTEND_ENV_SET, BACKEND_ENV_SET } from './utils/env';
+import { FRONTEND_ENV_SET, BACKEND_ENV_SET, backPath } from './utils/env';
 
 test.describe('Playoff Bracket - UI Structure', () => {
   test.skip(!FRONTEND_ENV_SET, 'SERVICE_URL not set - skipping UI tests');
@@ -135,9 +135,7 @@ test.describe('Playoff Bracket - API Structure', () => {
   test.skip(!BACKEND_ENV_SET, 'Backend not available - skipping API tests');
 
   test('bracket endpoint returns valid structure', async ({ request }) => {
-    const response = await request.get(
-      'http://localhost:8000/playoffs/bracket',
-    );
+    const response = await request.get(backPath('/playoffs/bracket'));
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
@@ -151,7 +149,7 @@ test.describe('Playoff Bracket - API Structure', () => {
   });
 
   test('games endpoint returns valid structure', async ({ request }) => {
-    const response = await request.get('http://localhost:8000/games/weekly');
+    const response = await request.get(backPath('/games/weekly'));
     expect(response.ok()).toBeTruthy();
 
     const games = await response.json();
@@ -167,7 +165,7 @@ test.describe('Playoff Bracket - API Structure', () => {
   });
 
   test('standings endpoint returns valid structure', async ({ request }) => {
-    const response = await request.get('http://localhost:8000/standings/live');
+    const response = await request.get(backPath('/standings/live'));
     expect(response.ok()).toBeTruthy();
 
     const standings = await response.json();
@@ -184,7 +182,7 @@ test.describe('Playoff Bracket - API Structure', () => {
 
   test('context endpoint returns valid structure', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly/context?seasonType=3&week=1',
+      backPath('/games/weekly/context?seasonType=3&week=1'),
     );
     expect(response.ok()).toBeTruthy();
 

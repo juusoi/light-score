@@ -13,7 +13,19 @@ def client():
         yield c
 
 
-def test_home_route(client):
+@patch("requests.get")
+def test_home_route(mock_get, client):
+    def side_effect(url, **kwargs):
+        resp = MagicMock(ok=True)
+        if url.endswith("/context"):
+            resp.json.return_value = {"year": 2026, "week": 1, "seasonType": 2}
+        elif "/navigation" in url:
+            resp.json.return_value = {"year": 2026, "week": 2, "seasonType": 2}
+        else:
+            resp.json.return_value = []
+        return resp
+
+    mock_get.side_effect = side_effect
     response = client.get("/")
     assert response.status_code == 200
     assert b"Light Score" in response.data
@@ -828,6 +840,12 @@ def test_home_does_not_link_to_no_scores(mock_get, client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert b"/no-scores" not in resp.data
+
+
+def test_unmocked_outbound_http_is_blocked():
+    """Unit tests must fail fast if outbound HTTP is invoked without a mock."""
+    with pytest.raises(pytest.fail.Exception, match="Unmocked outbound HTTP request"):
+        requests.get("http://localhost:8000/health", timeout=1)
 
 
 if __name__ == "__main__":

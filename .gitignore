@@ -23,6 +23,7 @@
 # Whitelist: Project directories
 # ─────────────────────────────────────────────────────────────────────────────
 !/.github/
+!/.githooks/
 !/backend/
 !/deploy/
 !/docs/

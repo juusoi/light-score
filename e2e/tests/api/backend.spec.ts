@@ -4,7 +4,7 @@ import { BACKEND_ENV_SET, requireBackendUrl } from '../utils/env';
 test.describe('Light Score - Backend API Integration', () => {
   test.skip(
     !BACKEND_ENV_SET,
-    'Local backend not configured - backend API tests require SERVICE_URL=http://localhost:5000',
+    'Local backend not configured - backend API tests require a loopback SERVICE_URL',
   );
 
   let backendUrl: string;
