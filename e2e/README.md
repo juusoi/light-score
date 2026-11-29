@@ -19,21 +19,27 @@ This test suite provides comprehensive coverage of the Light Score application, 
 tests/
 ├── home.spec.ts              # Core homepage functionality
 ├── application.spec.ts       # Application features and navigation
+├── playoff-bracket.spec.ts   # Postseason playoff bracket rendering
 ├── error-handling.spec.ts    # Error states and accessibility
 ├── site-navigation.spec.ts   # External site health checks
 ├── site-interaction.spec.ts  # External site interactions
-└── api/
-    ├── backend.spec.ts       # Backend API endpoint testing
-    └── integration.spec.ts   # Frontend-backend integration
+├── api/
+│   ├── backend.spec.ts       # Backend API endpoint testing
+│   └── integration.spec.ts   # Frontend-backend integration
+├── mock/
+│   └── playoff-fixtures.spec.ts # Mock playoff fixture verification
+└── utils/
+    └── env.ts                # Unified environment URL helper
 ```
 
 ## Quick Start
 
 ### Prerequisites
 
-````bash
+```bash
 # Install dependencies
 pnpm install
+```
 
 ### Environment Variables
 
@@ -48,7 +54,7 @@ export BACKEND_URL="http://localhost:8000"
 # Production / staging runs (frontend-only coverage)
 export SERVICE_URL="https://<light-score-frontend-host>"
 # Leave BACKEND_URL unset to skip backend API specs
-````
+```
 
 > Tip: Prefix a command (`SERVICE_URL=... pnpm run test`) or source a local `.env` to avoid leaking the production URL into the repo.
 
@@ -105,8 +111,8 @@ just lint-e2e               # E2E linting
 just fmt-e2e                # E2E formatting
 just ty-e2e                 # E2E type checking
 just test-e2e               # E2E tests
-just ci-e2e                 # All E2E quality checks
-just ci                     # Full project CI (includes E2E)
+just ci-e2e                 # All E2E quality checks (lint + type check + test)
+just ci                     # Python + workflow CI checks
 ```
 
 ### Running Tests
@@ -115,23 +121,22 @@ just ci                     # Full project CI (includes E2E)
 # Run all tests
 pnpm test
 
-# Run with UI (interactive mode)
-pnpm run test:ui
+# Run with Playwright UI (interactive mode)
+pnpm exec playwright test --ui
 
 # Run specific test suites
-pnpm run test:local      # Local application tests only
 pnpm run test:api        # API tests only
-pnpm run test:external   # External site tests only
 pnpm run test:smoke      # Quick smoke tests
 
 # Run on specific browsers
-pnpm run test:chromium
+pnpm exec playwright test --project=chromium
+pnpm run test:chrome
 pnpm run test:firefox
 pnpm run test:webkit
 pnpm run test:mobile
 
 # Debug tests
-pnpm run test:debug
+pnpm exec playwright test --debug
 pnpm run test:headed
 
 # CI/CD optimized run
@@ -228,12 +233,12 @@ CI=true pnpm run test:ci
 2. **Debug Specific Test**
 
    ```bash
-   pnpm run test:debug -- tests/home.spec.ts
+   pnpm exec playwright test --debug tests/home.spec.ts
    ```
 
 3. **Run with UI Mode**
    ```bash
-   pnpm run test:ui
+   pnpm exec playwright test --ui
    ```
 
 ### Common Issues
@@ -259,8 +264,6 @@ export BACKEND_URL="http://localhost:8000"
 
 ```bash
 pnpm run install:browsers
-# On Linux/CI:
-pnpm run install:deps
 ```
 
 ## Test Data and Expectations

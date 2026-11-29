@@ -70,9 +70,9 @@ security:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "🔍 Running Bandit security scan..."
-    {{ python }} -m bandit -r backend/src -x "backend/src/utest" -q
-    {{ python }} -m bandit -r frontend/src -x "frontend/src/utest" -q
-    {{ python }} -m bandit -r functions/src -x "functions/src/utest" -q
+    {{ python }} -m bandit -c pyproject.toml -r backend/src -x "backend/src/utest" -q
+    {{ python }} -m bandit -c pyproject.toml -r frontend/src -x "frontend/src/utest" -q
+    {{ python }} -m bandit -c pyproject.toml -r functions/src -x "functions/src/utest" -q
     echo "✅ Bandit scan passed!"
     echo "🔍 Running pip-audit dependency scan..."
     {{ python }} -m pip_audit --desc

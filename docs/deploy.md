@@ -28,7 +28,3 @@ just up
 # or with mock data:
 just mock-up
 ```
-
-## Legacy Deployment
-
-AWS Lightsail deployment has been decommissioned as of 2026-09-15 (see `docs/decision-log.md` DEC-011 and DEC-012).
