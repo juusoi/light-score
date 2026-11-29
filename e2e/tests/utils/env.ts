@@ -12,9 +12,13 @@ function normalize(value: string | undefined): string {
   return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
 }
 
+function isLoopbackUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(url);
+}
+
 const normalizedFrontendUrl = normalize(process.env.SERVICE_URL);
 const normalizedBackendEnv = normalize(process.env.BACKEND_URL);
-const isLocalFrontend = normalizedFrontendUrl === LOCAL_FRONTEND_URL;
+const isLocalFrontend = isLoopbackUrl(normalizedFrontendUrl);
 
 // Raw environment presence flags (whether user explicitly set them)
 export const FRONTEND_ENV_SET = normalizedFrontendUrl.length > 0;
@@ -26,13 +30,13 @@ const resolvedBackendUrl =
       ? LOCAL_BACKEND_URL
       : '';
 
-// Backend tests only run when targeting the local FastAPI service
+// Backend tests only run when targeting a local/loopback FastAPI service
 export const BACKEND_ENV_SET =
-  isLocalFrontend && resolvedBackendUrl === LOCAL_BACKEND_URL;
+  isLocalFrontend && isLoopbackUrl(resolvedBackendUrl);
 
 // Resolved URLs (empty string when unavailable)
 export const FRONTEND_URL = normalizedFrontendUrl;
-export const BACKEND_URL = BACKEND_ENV_SET ? LOCAL_BACKEND_URL : '';
+export const BACKEND_URL = BACKEND_ENV_SET ? resolvedBackendUrl : '';
 
 // Convenience predicates for skipping tests that require explicit configuration
 export const REQUIRE_FRONTEND = () => FRONTEND_ENV_SET;
@@ -41,7 +45,7 @@ export const REQUIRE_BACKEND = () => BACKEND_ENV_SET;
 export function requireFrontendUrl(): string {
   if (!FRONTEND_ENV_SET) {
     throw new Error(
-      '[e2e] SERVICE_URL is not defined. Export SERVICE_URL (e.g., http://localhost:5000 or production endpoint) before running these tests.',
+      `[e2e] SERVICE_URL is not defined. Export SERVICE_URL (e.g., ${LOCAL_FRONTEND_URL} or production endpoint) before running these tests.`,
     );
   }
   return normalize(FRONTEND_URL);
@@ -50,10 +54,10 @@ export function requireFrontendUrl(): string {
 export function requireBackendUrl(): string {
   if (!BACKEND_ENV_SET) {
     throw new Error(
-      `[e2e] Backend API tests require SERVICE_URL=${LOCAL_FRONTEND_URL} (local Flask UI) and BACKEND_URL=${LOCAL_BACKEND_URL}. Skip backend tests when targeting production.`,
+      `[e2e] Backend API tests require loopback SERVICE_URL (e.g., ${LOCAL_FRONTEND_URL}) and BACKEND_URL (default ${LOCAL_BACKEND_URL}). Skip backend tests when targeting production.`,
     );
   }
-  return LOCAL_BACKEND_URL;
+  return BACKEND_URL;
 }
 
 // Helper to build full paths against the frontend baseURL

@@ -146,6 +146,11 @@ This log records lightweight architecture/product decisions for the current app.
 - Consequences: Zero backend or proxy changes needed; no accidental spoiler leakage via shared template conditionals, standings, or links back to `/`; minimal backend request fan-out.
 - Revisit Trigger: Product need to link `/no-scores` from `/` or support browsing upcoming games for other weeks.
 
+## DEC-017
 
-
-
+- Date: 2026-11-29
+- Status: accepted
+- Context: Inner-loop development and agent verification previously relied on ad-hoc shell wrappers for mock E2E runs and UI screenshots, E2E TypeScript/pnpm checks depended on hoisted `playwright/test` types and interactive `pnpm` PATH setup, unit tests lacked transport-level HTTP guards and leaked backend cache/`MOCK_ESPN` state (`just test-mock` failed 3 tests), and pre-commit/pre-push checks were manual only.
+- Decision: Standardize workflow ergonomics around four repo-native primitives: (1) `autouse` `conftest.py` fixtures across `backend`, `frontend`, and `functions` that reset backend caches/`MOCK_ESPN` and block unmocked outbound HTTP transports; (2) Corepack-aware `scripts/pnpm-e2e.sh`, `"types": ["node"]` in `e2e/tsconfig.json`, and port-agnostic loopback URL helpers (`env.ts` / `playwright.config.js`); (3) `scripts/with-mock-stack.sh` + `e2e/scripts/capture-screenshots.mjs` exposed via `just test-e2e-mock` and `just screenshots`; and (4) zero-dependency check-only Git hooks in `.githooks/` installed via `just dev-setup` / `just install-hooks`.
+- Consequences: `just test` and `just test-mock` are 100% deterministic offline; single-spec E2E verification and desktop/mobile UI screenshot capture run in one command with automatic free-port selection and teardown; Git commits and pushes automatically block `main`/`master` mutations, secret files, and unformatted/untyped/untested code without adding third-party hook dependencies.
+- Revisit Trigger: Monorepo growth requiring parallelized task runners or external hook orchestration.

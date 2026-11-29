@@ -4,10 +4,10 @@
  * These tests require MOCK_ESPN=true on the backend and verify specific
  * fixture data. They will FAIL against production or live data.
  *
- * Run with: MOCK_ESPN=true make mock-up && MOCK_ESPN=true SERVICE_URL=http://localhost:5000 make test-e2e
+ * Run with: just test-e2e-mock tests/mock/playoff-fixtures.spec.ts
  */
 import { test, expect } from '@playwright/test';
-import { FRONTEND_ENV_SET, BACKEND_ENV_SET } from '../utils/env';
+import { FRONTEND_ENV_SET, BACKEND_ENV_SET, backPath } from '../utils/env';
 
 // Skip all mock tests unless MOCK_ESPN is set in the test environment
 const MOCK_MODE =
@@ -18,9 +18,7 @@ test.describe('Mock Fixtures - Playoff Bracket Data', () => {
   test.skip(!BACKEND_ENV_SET, 'Backend not available - skipping mock tests');
 
   test('returns exactly 7 AFC seeds from fixture', async ({ request }) => {
-    const response = await request.get(
-      'http://localhost:8000/playoffs/bracket',
-    );
+    const response = await request.get(backPath('/playoffs/bracket'));
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
@@ -28,17 +26,13 @@ test.describe('Mock Fixtures - Playoff Bracket Data', () => {
   });
 
   test('returns exactly 7 NFC seeds from fixture', async ({ request }) => {
-    const response = await request.get(
-      'http://localhost:8000/playoffs/bracket',
-    );
+    const response = await request.get(backPath('/playoffs/bracket'));
     const data = await response.json();
     expect(data.nfc_seeds).toHaveLength(7);
   });
 
   test('Chiefs are AFC 1 seed in fixture', async ({ request }) => {
-    const response = await request.get(
-      'http://localhost:8000/playoffs/bracket',
-    );
+    const response = await request.get(backPath('/playoffs/bracket'));
     const data = await response.json();
     const seed1 = data.afc_seeds.find((s: { seed: number }) => s.seed === 1);
     expect(seed1.team).toBe('Kansas City Chiefs');
@@ -46,9 +40,7 @@ test.describe('Mock Fixtures - Playoff Bracket Data', () => {
   });
 
   test('fixture has 13 playoff games total', async ({ request }) => {
-    const response = await request.get(
-      'http://localhost:8000/playoffs/bracket',
-    );
+    const response = await request.get(backPath('/playoffs/bracket'));
     const data = await response.json();
     // 6 Wild Card + 4 Divisional + 2 Conference + 1 Super Bowl = 13
     expect(data.games).toHaveLength(13);
@@ -61,7 +53,7 @@ test.describe('Mock Fixtures - Games Data', () => {
 
   test('regular season fixture has 6 games', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=regular_season',
+      backPath('/games/weekly?fixture=regular_season'),
     );
     expect(response.ok()).toBeTruthy();
 
@@ -71,7 +63,7 @@ test.describe('Mock Fixtures - Games Data', () => {
 
   test('wildcard fixture has 6 games', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=postseason_wildcard',
+      backPath('/games/weekly?fixture=postseason_wildcard'),
     );
     const games = await response.json();
     expect(games).toHaveLength(6);
@@ -79,7 +71,7 @@ test.describe('Mock Fixtures - Games Data', () => {
 
   test('divisional fixture has 4 games', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=postseason_divisional',
+      backPath('/games/weekly?fixture=postseason_divisional'),
     );
     const games = await response.json();
     expect(games).toHaveLength(4);
@@ -87,7 +79,7 @@ test.describe('Mock Fixtures - Games Data', () => {
 
   test('conference fixture has 2 games', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=postseason_conference',
+      backPath('/games/weekly?fixture=postseason_conference'),
     );
     const games = await response.json();
     expect(games).toHaveLength(2);
@@ -95,7 +87,7 @@ test.describe('Mock Fixtures - Games Data', () => {
 
   test('superbowl fixture has 1 game', async ({ request }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=postseason_superbowl',
+      backPath('/games/weekly?fixture=postseason_superbowl'),
     );
     const games = await response.json();
     expect(games).toHaveLength(1);
@@ -105,7 +97,7 @@ test.describe('Mock Fixtures - Games Data', () => {
     request,
   }) => {
     const response = await request.get(
-      'http://localhost:8000/games/weekly?fixture=regular_season',
+      backPath('/games/weekly?fixture=regular_season'),
     );
     const games = await response.json();
     const chiefsGame = games.find(
@@ -122,7 +114,7 @@ test.describe('Mock Fixtures - Standings Data', () => {
   test.skip(!BACKEND_ENV_SET, 'Backend not available - skipping mock tests');
 
   test('standings fixture has exactly 32 teams', async ({ request }) => {
-    const response = await request.get('http://localhost:8000/standings/live');
+    const response = await request.get(backPath('/standings/live'));
     expect(response.ok()).toBeTruthy();
 
     const standings = await response.json();
@@ -130,7 +122,7 @@ test.describe('Mock Fixtures - Standings Data', () => {
   });
 
   test('standings fixture has all 8 divisions', async ({ request }) => {
-    const response = await request.get('http://localhost:8000/standings/live');
+    const response = await request.get(backPath('/standings/live'));
     const standings = await response.json();
 
     const divisions = new Set(
@@ -148,7 +140,7 @@ test.describe('Mock Fixtures - Standings Data', () => {
   });
 
   test('Chiefs have 15-2 record in fixture', async ({ request }) => {
-    const response = await request.get('http://localhost:8000/standings/live');
+    const response = await request.get(backPath('/standings/live'));
     const standings = await response.json();
 
     const chiefs = standings.find(

@@ -11,6 +11,10 @@ function normalizeUrl(url) {
   return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
 }
 
+function isLoopbackUrl(url) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(url);
+}
+
 // SERVICE_URL defaults to local development environment if not set
 const FRONTEND_URL = normalizeUrl(
   process.env.SERVICE_URL || LOCAL_FRONTEND_URL,
@@ -21,18 +25,18 @@ if (!FRONTEND_URL) {
   );
 }
 const FRONTEND_ENV_SET = true;
-const isLocalFrontend = FRONTEND_URL === LOCAL_FRONTEND_URL;
+const isLocalFrontend = isLoopbackUrl(FRONTEND_URL);
 
-// Backend API tests run only when pointing at the local FastAPI instance.
+// Backend API tests run only when pointing at a local/loopback FastAPI instance.
 const normalizedBackend = normalizeUrl(process.env.BACKEND_URL || '');
-const backendExplicitLocal = normalizedBackend === LOCAL_BACKEND_URL;
-const backendImplicitLocal = isLocalFrontend && !normalizedBackend;
-const BACKEND_ENV_SET = backendExplicitLocal || backendImplicitLocal;
-const BACKEND_URL = BACKEND_ENV_SET ? LOCAL_BACKEND_URL : '';
+const resolvedBackendUrl =
+  normalizedBackend || (isLocalFrontend ? LOCAL_BACKEND_URL : '');
+const BACKEND_ENV_SET = isLocalFrontend && isLoopbackUrl(resolvedBackendUrl);
+const BACKEND_URL = BACKEND_ENV_SET ? resolvedBackendUrl : '';
 
 if (!BACKEND_ENV_SET) {
   console.warn(
-    `[e2e] BACKEND_URL not set to ${LOCAL_BACKEND_URL} – backend API tests will be skipped (production runs rely on frontend only).`,
+    `[e2e] BACKEND_URL not pointing at a local backend (default ${LOCAL_BACKEND_URL}) – backend API tests will be skipped (production runs rely on frontend only).`,
   );
 }
 
@@ -53,7 +57,7 @@ export default defineConfig({
   // Reporters for different environments
   reporter: process.env.CI
     ? [
-      ['github'],
+      [process.env.GITHUB_ACTIONS ? 'github' : 'list'],
       ['html', { open: 'never', outputFolder: 'playwright-report' }],
     ]
     : [['list'], ['html', { outputFolder: 'playwright-report' }]],

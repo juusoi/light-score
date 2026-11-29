@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Check-only pre-commit gate for light-score (never mutates working-tree files).
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+# 1. Block direct commits on default branches
+current_branch="$(git branch --show-current 2>/dev/null || true)"
+if [[ "${current_branch}" == "main" || "${current_branch}" == "master" ]]; then
+    echo "❌ Direct commits to '${current_branch}' are blocked (.githooks/pre-commit)." >&2
+    echo "💡 Create a feature branch first: git switch -c <type>/<short-desc>" >&2
+    exit 1
+fi
+
+# 2. Inspect staged files (added/copied/modified/renamed) using NUL delimiters
+staged_files=()
+while IFS= read -r -d '' file; do
+    [[ -n "${file}" ]] && staged_files+=("${file}")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [[ ${#staged_files[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+run_python_checks=false
+run_workflow_checks=false
+run_e2e_checks=false
+
+for path in ${staged_files[@]+"${staged_files[@]}"}; do
+    base="$(basename "${path}")"
+
+    # Secret / sensitive file path guard (inspect names only, never file contents)
+    case "${base}" in
+        .env.example|.env.sample)
+            ;;
+        .env|.env.*|*.pem|*.p12|*.pfx|*.key|id_rsa*|id_ed25519*|*.tfstate|*.tfstate.*|*.tfvars|*.tfvars.*|*kubeconfig*|.pypirc|.netrc|.git-credentials)
+            echo "❌ Blocked commit: secret or sensitive file staged: ${path}" >&2
+            exit 1
+            ;;
+    esac
+
+    case "${path}" in
+        *.py|pyproject.toml|uv.lock|justfile|backend/*|frontend/*|functions/*|scripts/*)
+            run_python_checks=true
+            ;;
+    esac
+
+    case "${path}" in
+        .github/workflows/*)
+            run_workflow_checks=true
+            ;;
+    esac
+
+    case "${path}" in
+        e2e/*)
+            run_e2e_checks=true
+            ;;
+    esac
+done
+
+if [[ "${run_python_checks}" == "true" ]]; then
+    echo "🔍 [pre-commit] Running Python format, lint, and type checks..."
+    if ! just fmt-check; then
+        echo "❌ Python formatting check failed. Run 'just fmt' and re-stage." >&2
+        exit 1
+    fi
+    just lint
+    just ty
+fi
+
+if [[ "${run_workflow_checks}" == "true" ]]; then
+    echo "🔍 [pre-commit] Running GitHub Actions workflow lint..."
+    just lint-actions
+fi
+
+if [[ "${run_e2e_checks}" == "true" ]]; then
+    echo "🔍 [pre-commit] Running E2E format, lint, and type checks..."
+    if ! just fmt-check-e2e; then
+        echo "❌ E2E formatting check failed. Run 'just fmt-e2e' and re-stage." >&2
+        exit 1
+    fi
+    just lint-e2e
+    just ty-e2e
+fi
+
+echo "✅ [pre-commit] All checks passed."

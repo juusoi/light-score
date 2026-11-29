@@ -61,6 +61,7 @@ export default [
       'node_modules/',
       'test-results/',
       'playwright-report/',
+      'scripts/',
       '*.js',
       '*.d.ts',
     ],

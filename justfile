@@ -11,12 +11,19 @@ default:
 
 # --- Development ---
 
-# Set up development environment (venv + deps + security tools)
+# Set up development environment (venv + deps + security tools + git hooks)
 dev-setup:
     uv venv --allow-existing
     uv sync --dev --all-extras
+    @if [ -e ".git" ]; then just install-hooks || echo "⚠️  Skipped git hook config (run 'just install-hooks' manually)"; fi
     @echo "✅ Development environment ready!"
     @echo "💡 Activate with: source .venv/bin/activate"
+
+# Install repository check-only git hooks (.githooks/)
+install-hooks:
+    chmod +x .githooks/pre-commit .githooks/pre-push
+    git config core.hooksPath .githooks
+    @echo "✅ Configured git core.hooksPath -> .githooks"
 
 # Sync all dependencies from pyproject.toml
 sync:
@@ -43,6 +50,10 @@ lint-actions:
 fmt:
     {{ python }} -m ruff format .
 
+# Check code formatting without modifying files
+fmt-check:
+    {{ python }} -m ruff format --check .
+
 # Run type checking (ty)
 # PYTHONPATH must match CI's type-check step so local results reproduce CI.
 ty:
@@ -60,8 +71,8 @@ test:
     cd {{ justfile_directory() }}/functions/src && {{ justfile_directory() }}/{{ python }} -m pytest utest/ -v
     echo "✅ All tests passed!"
 
-# Run full CI pipeline (lint + actions lint + type check + test)
-ci: lint lint-actions ty test
+# Run full CI pipeline (lint + format check + actions lint + type check + test)
+ci: lint fmt-check lint-actions ty test
 
 # --- Security ---
 
@@ -83,29 +94,58 @@ security:
 [private]
 ensure-e2e-deps:
     #!/usr/bin/env bash
+    set -euo pipefail
     if [ ! -d "e2e/node_modules" ]; then
         echo "📦 Installing E2E dependencies..."
-        cd e2e && pnpm install
+        bash scripts/pnpm-e2e.sh install
     fi
 
 # Run E2E linting (ESLint)
 lint-e2e: ensure-e2e-deps
-    cd e2e && pnpm run lint
+    bash scripts/pnpm-e2e.sh run lint
 
 # Format E2E code (Prettier)
 fmt-e2e: ensure-e2e-deps
-    cd e2e && pnpm run fmt
+    bash scripts/pnpm-e2e.sh run fmt
+
+# Check E2E formatting without modifying files (Prettier)
+fmt-check-e2e: ensure-e2e-deps
+    bash scripts/pnpm-e2e.sh run fmt:check
 
 # Run E2E type checking (TypeScript)
 ty-e2e: ensure-e2e-deps
-    cd e2e && pnpm run type-check
+    bash scripts/pnpm-e2e.sh run type-check
 
-# Run E2E tests (Playwright)
+# Run E2E tests against an already-running stack (Playwright)
 test-e2e: ensure-e2e-deps
-    cd e2e && pnpm run test:ci
+    SERVICE_URL="${SERVICE_URL:-http://localhost:5000}" bash scripts/pnpm-e2e.sh run test:ci
 
-# Run E2E CI pipeline (lint + type check + test)
-ci-e2e: lint-e2e ty-e2e test-e2e
+# Run E2E spec(s) against an ephemeral free-port mock stack (non-interactive)
+[positional-arguments]
+test-e2e-mock *args: ensure-e2e-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    browser_project="chromium"
+    if ! (cd e2e && node -e "import('@playwright/test').then(async ({ chromium }) => { const fs = await import('node:fs'); process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1); })") 2>/dev/null; then
+        browser_project="chrome"
+    fi
+    CI=true bash scripts/with-mock-stack.sh bash scripts/pnpm-e2e.sh exec playwright test --project="${browser_project}" --project=api "$@"
+
+# Capture desktop + mobile PNG screenshots (uses ephemeral mock stack unless SERVICE_URL is set)
+[positional-arguments]
+screenshots out="/tmp/light-score-screenshots" *routes: ensure-e2e-deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out_dir="$1"
+    shift
+    if [[ -n "${SERVICE_URL:-}" ]]; then
+        node e2e/scripts/capture-screenshots.mjs --out "${out_dir}" "$@"
+    else
+        bash scripts/with-mock-stack.sh node e2e/scripts/capture-screenshots.mjs --out "${out_dir}" "$@"
+    fi
+
+# Run E2E CI pipeline (lint + format check + type check + test)
+ci-e2e: lint-e2e fmt-check-e2e ty-e2e test-e2e
 
 # --- Mock Mode ---
 
@@ -118,10 +158,20 @@ mock-up:
 
 # Start services locally without containers using the virtual environment
 local-mock-up:
-    @echo "🚀 Starting backend on http://localhost:8000..."
-    @MOCK_ESPN=true PYTHONPATH=backend/src {{ python }} -m uvicorn main:app --port 8000 & \
-    echo "🚀 Starting frontend on http://localhost:5000..." && \
-    BACKEND_URL=http://localhost:8000 {{ python }} frontend/src/app.py
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "🚀 Starting mock backend on http://127.0.0.1:8000..."
+    MOCK_ESPN=true PYTHONPATH=backend/src {{ python }} -m uvicorn main:app --host 127.0.0.1 --port 8000 &
+    BACKEND_PID=$!
+    cleanup() {
+        kill "${BACKEND_PID}" 2>/dev/null || true
+        wait "${BACKEND_PID}" 2>/dev/null || true
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    echo "🚀 Starting frontend on http://127.0.0.1:5000..."
+    BACKEND_URL=http://127.0.0.1:8000 {{ python }} -m flask --app frontend/src/app.py run --no-reload --no-debugger --host 127.0.0.1 --port 5000
 
 # Run tests in mock mode
 test-mock:

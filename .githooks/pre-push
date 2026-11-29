@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Check-only pre-push gate for light-score.
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+saw_input=false
+has_non_delete_push=false
+
+# 1. Block direct pushes to main / master and detect delete-only pushes
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+    [[ -z "${remote_ref}" ]] && continue
+    saw_input=true
+    if [[ "${remote_ref}" == "refs/heads/main" || "${remote_ref}" == "refs/heads/master" ]]; then
+        echo "❌ Direct push to '${remote_ref}' is blocked (.githooks/pre-push)." >&2
+        echo "💡 Push a feature branch and open a pull request instead." >&2
+        exit 1
+    fi
+    if [[ ! "${local_sha}" =~ ^0+$ ]]; then
+        has_non_delete_push=true
+    fi
+done
+
+if [[ "${saw_input}" == "true" && "${has_non_delete_push}" == "false" ]]; then
+    exit 0
+fi
+
+echo "🔍 [pre-push] Running Python format, lint, type checks, and unit tests..."
+just fmt-check
+just lint
+just ty
+just test
+
+if [[ -d "e2e/node_modules" ]]; then
+    echo "🔍 [pre-push] Running E2E format, lint, and type checks..."
+    just fmt-check-e2e
+    just lint-e2e
+    just ty-e2e
+fi
+
+echo "✅ [pre-push] All pre-push checks passed."

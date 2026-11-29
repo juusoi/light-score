@@ -16,7 +16,7 @@
     "noFallthroughCasesInSwitch": false,
     "noUncheckedIndexedAccess": false,
     "exactOptionalPropertyTypes": false,
-    "types": ["playwright/test", "node"]
+    "types": ["node"]
   },
   "include": ["tests/**/*.ts"],
   "exclude": ["node_modules", "test-results", "playwright-report"]
